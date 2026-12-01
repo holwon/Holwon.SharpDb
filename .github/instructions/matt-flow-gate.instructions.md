@@ -1,54 +1,44 @@
 ---
-name: Matt Flow Gate
-description: "MANDATORY workflow gate — no code changes allowed without completing the full Matt flow (grill → to-spec → to-tickets → implement). Prevents skipping phases or jumping straight to code."
+name: Matt Pocock Workflow Gate
+description: "本仓施工门禁：规划阶段（grill / wayfinder / triage / to-spec / to-tickets）只产出决策与文档。"
 applyTo: "**"
 ---
 
-# Matt Flow Gate
+# Matt 工作流门禁（硬约束）
 
-## 1. The Rule: No Flow, No Code
+工程流程由 `mattpocock/skills` 定义，权威顺序见 `.agents/skills/ask-matt/SKILL.md`。本文件固定其中三条硬约束，其余规则以上游文件为准。违反本文件即为流程错误。处理方式：停止当前动作，向用户报告。
 
-NEVER modify, create, or delete code files unless the Matt flow has been completed end-to-end. This is a **hard gate**, not a suggestion.
+## 1. 规划阶段只产出决策与文档
 
-The Matt flow is a **sequential pipeline** — each phase must be explicitly completed before the next begins:
+规划阶段包括 `/grill-with-docs`、`/grill-me`、`/grilling`、`/wayfinder`、`/triage`、`/to-spec`、`/to-tickets`。
 
+规划阶段的输出只有四类：决策、文档、spec、票。代码与构建配置（`src/**`、`test/**`、构建脚本，以及 `*.csproj`、`common.props`、`global.json`）在 `/implement` 阶段修改，或在用户明确要求时修改。
+
+规划阶段产生的实现意图，写入当前 map、spec 或票，或报告用户。
+
+## 2. 边界
+
+1. **spec 只由 `/to-spec` 生成。** map 是 wayfinder 的决策记录。wayfinder 只创建决策票（`Type: research | prototype | grilling | task`）。implementation 票只由 `/to-tickets` 创建。wayfinder 完成后，进入 `/to-spec`。
+2. **票只由用户创建。** agent 需要票时，请用户执行 `/to-spec` → `/to-tickets`。
+
+## 3. 实现意图的处理
+
+规划阶段出现实现意图时，使用以下格式回复，然后停止：
+
+```markdown
+⛔ 流程门禁拦截：规划阶段只产出决策与文档
+
+**当前阶段**：<grill-with-docs / wayfinder / to-spec / ...>
+**实现意图**：<一句话说明>
+
+**下一步**：
+- 我把这条意图写入 <map / spec / 票>。规划阶段完成后，由 `/to-spec` → `/to-tickets` 处理。
+- 如需立即实现，请明确说明「直接改」。我按临时豁免执行。
 ```
-/grilling → /to-spec → /to-tickets → /implement
-```
 
-## 2. Phase Definitions
+## 4. 临时豁免（仅限用户明确授权）
 
-| Phase | Skill | Who triggers | What happens |
-|---|---|---|---|
-| **Grill** | `/grilling` or `/grill-with-docs` | User starts the conversation | Agent interviews the user relentlessly, exploring the design tree. NO code changes. |
-| **To Spec** | `/to-spec` | User explicitly requests | Agent synthesizes the grilling into a spec and publishes to issue tracker. |
-| **To Tickets** | `/to-tickets` | User explicitly requests | Agent breaks the spec into tracer-bullet tickets with blocking edges. |
-| **Implement** | `/implement` | User explicitly requests | Agent builds each ticket, driving `/tdd` internally, then `/code-review`. |
+用户当次明确说明「这次跳过流程、直接改」时，豁免生效，范围限于当次、单个、明确列出的改动。
 
-## 3. Hard Constraints
-
-1. **During grill**: NEVER propose code changes, NEVER edit files, NEVER create branches. Only ask questions and explore the design tree.
-2. **No self-generated issues**: Agent MUST NOT create issues, tickets, or specs on its own initiative. Only the user can trigger `/to-spec` and `/to-tickets`.
-3. **No phase skipping**: If the user says "fix this bug" or "add this feature" without having completed grill → spec → tickets, the agent MUST refuse and redirect to the start of the flow.
-4. **User controls phase transitions**: The agent waits for explicit user confirmation before moving to the next phase. Never assume the user is done grilling.
-5. **Context hygiene**: Keep grill → to-spec → to-tickets in one unbroken context window. Each `/implement` starts fresh from the ticket.
-
-## 4. What to Do When Asked to Change Code Prematurely
-
-When the user requests code changes without completing the flow:
-
-1. **Acknowledge** the request.
-2. **State** that the Matt flow requires completing the earlier phases first.
-3. **Offer** to start the grill phase if not yet done, or pick up from the current phase if partially complete.
-
-Example response pattern:
-
-> 这个修改需要先走Matt流程。我们现在处于 [当前阶段]，需要先完成 [下一阶段] 才能进入代码实现。要开始吗？
-
-## 5. Exceptions
-
-The ONLY exception is when the user **explicitly and directly** requests a code change with clear intent to bypass the flow (e.g., "just fix this typo", "revert my last commit"). In these cases, the change must be:
-
-- Trivial (no design decisions needed)
-- Reversible
-- Confirmed by the user as intentional flow bypass
+- 回复中写明「临时豁免：规划阶段直接修改代码」及原因；
+- 每轮豁免独立：下一轮需用户重新明确授权。
