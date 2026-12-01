@@ -20,15 +20,24 @@
 
 **Blocked by:** 01（放行 DESCRIBE t / DESC t / EXPLAIN t）、02（放行 VALUES）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `Guidance` 文案更新，准确描述加宽后的许可面
-- [ ] `execute_query` 的 MCP tool description 同步
-- [ ] 两份 README 的许可说明同步
-- [ ] README 能力矩阵补 `DESCRIBE` / `DESC` 一行，注明引擎差异
-- [ ] ADR 0002 / 0014 / 0016 / 0019 各处枚举复述更新
-- [ ] 三处逐字断言 `Guidance` 的测试随文案改动更新
-- [ ] `Pragma_is_rejected_even_where_it_only_reads` 注释改写（断言不变）
-- [ ] `A_grant_is_rejected_as_an_unrecognised_write` 注释改写（断言不变）
-- [ ] `bash tools/check-retired-identifiers.sh` 通过
-- [ ] 对照 GLOSSARY 复核本次改动中的 `Policy` / `Guard` / `Provider` 用法无漂移
+- [x] `Guidance` 文案更新，准确描述加宽后的许可面
+- [x] `execute_query` 的 MCP tool description 同步
+- [x] 两份 README 的许可说明同步
+- [x] README 能力矩阵补 `DESCRIBE` / `DESC` 一行，注明引擎差异
+- [x] ADR 0002 / 0014 / 0016 / 0019 各处枚举复述更新
+- [x] 三处逐字断言 `Guidance` 的测试随文案改动更新
+- [x] `Pragma_is_rejected_even_where_it_only_reads` 注释改写（断言不变）
+- [x] `A_grant_is_rejected_as_an_unrecognised_write` 注释改写（断言不变）
+- [x] `bash tools/check-retired-identifiers.sh` 通过
+- [x] 对照 GLOSSARY 复核本次改动中的 `Policy` / `Guard` / `Provider` 用法无漂移
+
+## Comments
+
+### 2026-12-01 — 实现完成
+
+- 实现提交：`6614b17bb3c7c0dc2bcef25e2bcf83aa46e45f02`，已合并至 `implement/sharpdb-permit-list-read-only-gaps`。
+- 同步 Guard / MCP 许可文案、两份 README 的说明与能力矩阵、四份 ADR 的枚举，以及三处既有文案断言和两条测试注释；未新增共享契约用例。
+- TDD：既有 Guidance 断言先出现 1 个预期失败，最小修改后通过。最终 integration checkout 上 Guard / MCP 定向用例 164 个、SQLite 既有拒绝契约用例 1 个全部通过，无跳过；两个相关测试项目构建均为 0 警告、0 错误。
+- Standards / Spec review 均无待修复项。退役标识符检查通过（Windows 使用 Git Bash）；已按 GLOSSARY 的 `_Avoid_` 列表逐项复核，无术语漂移。
