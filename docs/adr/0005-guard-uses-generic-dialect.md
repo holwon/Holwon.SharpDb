@@ -33,10 +33,41 @@
 
 ### 已知误拒缺口（接受，不修）
 
-两个方言都解析失败、因而被拒的写法，除本 ADR 已接受的 SQLite `[方括号]` 与外，新增：
+在用方言都解析失败、因而被拒的写法，除本 ADR 已接受的 SQLite `[方括号]` 外，新增：
 
 `TABLESAMPLE`、`IS JSON`、`OVERLAPS`、`ORDER BY … USING`、`FOR NO KEY UPDATE`，以及 `DO` / `VACUUM` / `ANALYZE` / `REINDEX` / `LOCK` / `LISTEN` / `NOTIFY` / `RESET`。
 
-**性质：误拒（功能损失），不是漏放（安全无损）。** 这条区分是本 ADR 的核心承诺，也是评估优先级时的方向：拒绝永远安全，一个只读语句被误拒只是少了个功能。SQLite 的 `[方括号]` 缺口与本清单同类，因此一并接受而不修。
+**性质：误拒（功能损失），不是漏放（安全无损）。** 这条区分是本 ADR 的核心承诺，也是评估优先级时的方向：误拒的优先级低于漏放。SQLite 的 `[方括号]` 缺口与本清单同类，因此一并接受而不修。
+
+**本节的范围是「解析失败」，不是「所有误拒」**（ADR 0020 划清）。清单上每一条都是 parser 读不懂的写法——Guard 读不懂，就不敢担保。解析**成功**却被许可清单的形状挡下的语句不归本节管：那种拒绝的根据是清单疏漏，按 ADR 0020 应当加宽清单。原文此处曾写「拒绝永远安全，一个只读语句被误拒只是少了个功能」——这句**没有限定词**，单读会被当成"误拒一律接受"，已由 ADR 0020 收窄。
 
 PostgreSQL Provider 的方言选择（换来 `FILTER (WHERE …)` 可用）是这条取舍的一个具体应用：它接受的代价就是这些误拒。
+
+## 2026-12 补记：`STRAIGHT_JOIN`，以及一条不由方言决定的误拒
+
+MySQL / MariaDB 的 `STRAIGHT_JOIN`（强制连接顺序的 optimizer hint）被拒，落「could not be parsed」。它属于上节的已知误拒缺口，一并接受而不修。
+
+**反直觉之处在于：它看起来是方言问题，其实不是。** 直觉会说"MySQL Provider 声明的是通用方言，所以漏了 MySQL 关键字，换 `MySqlDialect` 即可"。核实自 SqlParserCS v0.6.5 源码，这个推断是错的：
+
+| 事实（SqlParserCS 0.6.5，tag `v0.6.5` 源码） | |
+|---|---|
+| `Keywords.cs` 有 `STRAIGHT_JOIN` 吗 | **没有**，S 段从 `STORED` 直接跳到 `STRICT` |
+| `JoinOperator` 有 `StraightJoin` 节点吗 | **没有** |
+| `MySqlDialect` 类存在吗 | 存在 |
+| 换成 `MySqlDialect` 能解析吗 | **也不能**——该特性在 0.6.5 里整体不存在，无从 gating |
+
+tokenizer 把 `STRAIGHT_JOIN` 当成普通 `Word`，解析在它后面那张表处抛 `ParserException`。**任何方言都一样。** 这是本 ADR「方言只改变可解析面」之外的另一类事实：**parser 版本**也改变可解析面，而且这一条与方言正交。
+
+时间线对得上：0.6.5 发布于 2025-04-02，上游 Rust 的 STRAIGHT_JOIN 支持 2025-04-10 才合并，C# port 直到 2026-02-06 的 parity 提交才补上，落在 `0.6.6-release0000` 预发布版，稳定版 0.6.6 至今未发。
+
+不升级的理由已记在 ADR 0015：实测 `0.6.6-release0000` 的 `OracleDialect` 不修 `MINUS` / `CONNECT BY` / `(+)` 且带回归。此外升级会同时改变全部七个 Provider 的可解析面，本 ADR 的跨方言分类实测需整体重做。
+
+绕法：换成 `JOIN`。结果集等价，只是把连接顺序的选择权还给优化器。
+
+> **这条记在案的决策带一个未经测量的假设**：`STRAIGHT_JOIN` 在实际查询里是偶发而非常态。若发现它高频出现，问题就不再是"值不值得修"，而是"升级 parser 的回归成本能否接受"。
+
+## 2026-12 补记：许可清单被加宽，本 ADR 的"超集"表述随之变动
+
+ADR 0020 给许可清单加了 `ExplainTable`（`DESCRIBE t` / `DESC t` / `EXPLAIN t`）与 `ValuesExpression`（`VALUES (1), (2)`）两条。本 ADR 开头把允许清单写成「`Select` / 各 `Show*` / `Explain`（递归检查内层）」，该枚举自此不再完整。
+
+本 ADR 的结论不受影响：方言仍然只改变**可解析面**，从不改变写/读的分类，加宽的两条在每个在用 Policy 下行为一致。
