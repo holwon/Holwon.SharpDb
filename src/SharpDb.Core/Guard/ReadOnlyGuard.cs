@@ -40,7 +40,7 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
     /// <summary>
     /// The sentence every refusal ends with, so the client is told what it may send instead.
     /// </summary>
-    private const string Guidance = "Only SELECT, EXPLAIN and SHOW statements are permitted.";
+    private const string Guidance = "Only SELECT, EXPLAIN, SHOW, DESCRIBE/DESC and VALUES statements are permitted.";
 
     /// <summary>
     /// The functions that read or affect server state, which a read-only query must not call.

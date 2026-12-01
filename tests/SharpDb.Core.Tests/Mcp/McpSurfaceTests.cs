@@ -103,7 +103,7 @@ public class McpSurfaceTests
         var reason = payload.RootElement.GetProperty("error").GetString();
 
         Assert.Contains("Statement rejected", reason);
-        Assert.Contains("Only SELECT, EXPLAIN and SHOW", reason);
+        Assert.Contains("Only SELECT, EXPLAIN, SHOW, DESCRIBE/DESC and VALUES", reason);
     }
 
     [Fact]

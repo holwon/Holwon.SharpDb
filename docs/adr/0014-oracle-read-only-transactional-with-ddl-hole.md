@@ -19,4 +19,4 @@ Oracle Provider 的 layer 2 只读用**事务级**机制：连接打开后 `Begi
 - **连接在事务中交付**：调用方拿到的每个连接都处在一条只读事务里。事务不提交是刻意的——提交就解除只读。Provider 不保留事务句柄，连接 dispose 时回滚。
 - **不引入 `DbTransaction` 参数**：Core 的执行路径（`QueryExecutor`）不需要知道事务存在；Provider 在交出连接前把模式设好即可。这是 ADR 0003"单个深接口"的又一次适用——连接创建连同它的模式设置一起藏在 `CreateReadOnlyConnectionAsync` 后面。
 - **不使用 `OracleConfiguration.BindByName` 全局静态**：那是进程级开关，会影响同进程内其他连接。用连接/命令上的实例属性。
-- 这条 ADR 不改变 Guard：许可清单（`SELECT`/`EXPLAIN`/`SHOW`）仍不因引擎而变，Oracle 上 `EXPLAIN`/`SHOW` 由引擎自然报错（`ORA-00905` / `ORA-00900`）。
+- 这条 ADR 不改变 Guard：许可清单仍不因引擎而变，现为 `SELECT` / `EXPLAIN` / `SHOW` / `DESCRIBE` / `DESC` / `VALUES` 的只读形态（ADR 0020 加宽）。Oracle 上 `EXPLAIN` / `SHOW` 由引擎自然报错（`ORA-00905` / `ORA-00900`）；`DESCRIBE t` / `DESC t` 也由引擎报错，`DESC` 是 SQL*Plus 客户端命令，不是服务器 SQL。

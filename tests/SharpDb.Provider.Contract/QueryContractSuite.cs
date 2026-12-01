@@ -226,7 +226,7 @@ public abstract class QueryContractSuite(IContractDatabase database)
 
         Assert.True(result.IsError);
         Assert.Contains("Statement rejected", ToolPayload.Error(result));
-        Assert.Contains("Only SELECT, EXPLAIN and SHOW", ToolPayload.Error(result));
+        Assert.Contains("Only SELECT, EXPLAIN, SHOW, DESCRIBE/DESC and VALUES", ToolPayload.Error(result));
     }
 
     /// <summary>

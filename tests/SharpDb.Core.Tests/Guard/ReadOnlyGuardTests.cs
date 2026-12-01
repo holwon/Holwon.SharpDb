@@ -114,7 +114,7 @@ public class ReadOnlyGuardTests
     {
         var decision = Guard.Inspect("DROP TABLE t");
 
-        Assert.Contains("Only SELECT, EXPLAIN and SHOW statements are permitted", decision.Reason!);
+        Assert.Contains("Only SELECT, EXPLAIN, SHOW, DESCRIBE/DESC and VALUES statements are permitted", decision.Reason!);
     }
 
     [Theory]
@@ -173,8 +173,8 @@ public class ReadOnlyGuardTests
     [Fact]
     public void A_grant_is_rejected_as_an_unrecognised_write()
     {
-        // A statement kind outside the write list the parser knows: it is refused because the
-        // permit list does not name it, not because anything recognises it as a write.
+        // ADR 0020's widening criterion applies only to forms inspected and confirmed read-only.
+        // GRANT is unreviewed, so the top-level fallback must still refuse it.
         var decision = Guard.Inspect("GRANT SELECT ON t TO u");
 
         Assert.False(decision.IsAllowed);
@@ -449,9 +449,9 @@ public class ReadOnlyGuardTests
     [InlineData("PRAGMA database_list")]
     public void Pragma_is_rejected_even_where_it_only_reads(string sql)
     {
-        // The permit list names SELECT, EXPLAIN and SHOW only, so PRAGMA falls on the refusal
-        // side — including the forms that only read. This costs nothing: the SQLite introspection
-        // SQL uses the table-valued spelling (`SELECT * FROM pragma_table_info('users')`), which
+        // ADR 0005 deliberately excludes PRAGMA, even read-only forms: distinguishing them
+        // from writes would require a separate, version-sensitive list. SQLite introspection
+        // uses the table-valued spelling (`SELECT * FROM pragma_table_info('users')`), which
         // is an ordinary SELECT and is permitted.
         //
         // Refusing it also guards the assignment spelling, which is how a client would reach the

@@ -30,5 +30,5 @@ Guard 在本引擎上是**唯一**能拦住"读服务器文件/读另一台服�
 
 - `ApplicationIntent` 只加在 Provider 自己构造的连接串上；调用方传入的其他关键字（`Encrypt`、超时、`TrustServerCertificate` 等）原样保留。
 - 驱动自 7.0 起默认 `Encrypt=Mandatory`，自签证书的服务器需要显式 `TrustServerCertificate=True`。**不建议**退到旧版驱动规避——那是把默认安全降级。
-- 本 ADR 不改变 Guard 的许可清单：仍是 `SELECT` / `EXPLAIN` / `SHOW`，本引擎上 `EXPLAIN` 与 `SHOW` 由引擎自然报错。
+- 本 ADR 不改变 Guard 的许可清单：现为 `SELECT` / `EXPLAIN` / `SHOW` / `DESCRIBE` / `DESC` / `VALUES` 的只读形态（ADR 0020 加宽），仍不因引擎而变。本引擎上 `EXPLAIN`、`SHOW`、`DESCRIBE t` 与 `DESC t` 由引擎自然报错。
 - 不为本引擎引入任何新的只读机制（如强制走 AG 监听器）：第 2 层缺席在本仓库只**记录**，不修复。

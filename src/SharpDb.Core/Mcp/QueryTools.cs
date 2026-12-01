@@ -58,7 +58,8 @@ public sealed class QueryTools(
     /// </remarks>
     [McpServerTool(ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Run one read-only SQL statement and return its result set. "
-        + "Only SELECT, EXPLAIN and SHOW statements are run; anything else is refused before it reaches the database. "
+        + "Only SELECT, EXPLAIN, SHOW, DESCRIBE/DESC and VALUES statements are run; anything else is refused before it reaches the database. "
+        + "The database must support the statement's syntax. "
         + "The reply has a columns array and a rows array of arrays, so each column is named once. "
         + "A truncated marker is present only when the row limit cut the answer short.")]
     public async Task<CallToolResult> ExecuteQueryAsync(

@@ -200,6 +200,7 @@ Every tool works on every engine. What differs is the engine's own physics, and 
 | The account's privileges are | **the only boundary** | advised | advised | advised | not applicable | **the only boundary** | **the only boundary** |
 | `EXPLAIN` returns a plan | yes | yes | yes | yes | yes | **no — engine reports a syntax error** | **no — engine reports a syntax error** |
 | `SHOW` | **no — engine reports a syntax error** | yes | yes | no — the engine reports a syntax error | no | **no — engine reports a syntax error** | **no — engine reports a syntax error** |
+| `DESCRIBE t` / `DESC t` | **no — engine reports an error** | yes | yes | **no — engine reports an error** | **no — engine reports an error** | **no — engine reports an error** | **no — engine reports an error** |
 | Error messages name the object | yes | yes | yes | yes | yes | **no** | yes |
 | `SELECT` with no `FROM` | **no — a syntax error** | yes | yes | yes | yes | **no on 21c — a syntax error** | yes |
 | An unquoted identifier is folded to | upper case | lower case | lower case | lower case | n/a | upper case | lower case |
@@ -265,7 +266,7 @@ Every value comes from the `env` block. There is no configuration file to look f
 
 Nothing writes to your database, and that is enforced in three places rather than one.
 
-1. **The Guard.** Every statement the agent sends is parsed before it runs. Only `SELECT`, `EXPLAIN` and `SHOW` are allowed; anything else is refused before it reaches the database, and the refusal tells the agent what it may use instead. Functions that read outside the database — a server's files, another server — are refused too, per engine.
+1. **The Guard.** Every statement the agent sends is parsed before it runs. Only read-only forms of `SELECT`, `EXPLAIN`, `SHOW`, `DESCRIBE` / `DESC` and `VALUES` are allowed; anything else is refused before it reaches the database, and the refusal tells the agent what it may use instead. The database must still support the statement's syntax: `DESCRIBE t` / `DESC t` (also spelled `EXPLAIN t`) work only on MySQL and MariaDB; the other five engines report an error. Functions that read outside the database — a server's files, another server — are refused too, per engine.
 2. **The engine's own read-only mode.** Where the engine has one, it is switched on before the connection is handed to anything: MySQL and MariaDB sessions are set read-only, PostgreSQL sessions are put in the engine's transaction-read-only mode, SQLite files are opened read-only, and Oracle connections are opened inside a read-only transaction. A statement the Guard somehow let through would still be refused by the database.
 3. **The database account.** This is the boundary that actually holds.
 
