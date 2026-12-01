@@ -115,6 +115,7 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
         {
             Statement.Select select => InspectSelect(select),
             Statement.Explain explain => InspectExplain(explain),
+            Statement.ExplainTable => ReadOnlyDecision.Allow(),
             _ when IsShow(statement) => ReadOnlyDecision.Allow(),
             _ => Refuse($"{statement.GetType().Name} is not allowed"),
         };

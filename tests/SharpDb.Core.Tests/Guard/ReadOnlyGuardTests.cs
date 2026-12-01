@@ -234,14 +234,40 @@ public class ReadOnlyGuardTests
     [InlineData("EXPLAIN t")]
     [InlineData("DESCRIBE t")]
     [InlineData("DESC t")]
-    public void Describing_a_table_is_rejected_because_it_is_not_a_query_plan(string sql)
+    public void Describing_a_table_is_allowed(string sql)
     {
-        // The parser models a bare `EXPLAIN t` as a different statement from `EXPLAIN SELECT`,
-        // and it carries no inner statement to inspect, so it is not in the permit list.
+        // A table description only names a table; it has no inner statement or expression tree.
+        // Refusal must point at a write, not a gap in the permit list (ADR 0020).
         var decision = Guard.Inspect(sql);
 
-        Assert.False(decision.IsAllowed);
-        Assert.Contains("ExplainTable", decision.Reason!);
+        Assert.True(decision.IsAllowed);
+        Assert.Null(decision.Reason);
+    }
+
+    [Theory]
+    [InlineData("EXPLAIN users")]
+    [InlineData("DESCRIBE users")]
+    [InlineData("DESC users")]
+    public void Describing_a_table_is_allowed_under_every_policy(string sql)
+    {
+        Assert.All(Policies, policy =>
+        {
+            var decision = policy.Inspect(sql);
+
+            Assert.True(decision.IsAllowed);
+            Assert.Null(decision.Reason);
+        });
+    }
+
+    [Fact]
+    public void Describing_a_table_under_the_oracle_policy_is_left_to_the_engine()
+    {
+        // DESC is a SQL*Plus command, not Oracle server SQL. The Guard intentionally permits
+        // this read-only form; the engine will report its own error (ADR 0020).
+        var decision = OracleGuard.Inspect("DESC t");
+
+        Assert.True(decision.IsAllowed);
+        Assert.Null(decision.Reason);
     }
 
     [Theory]
