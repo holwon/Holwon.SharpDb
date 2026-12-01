@@ -363,6 +363,7 @@ public class ReadOnlyGuardTests
 
     [Theory]
     [InlineData("SELECT LOAD_FILE('/etc/passwd')", "LOAD_FILE")]
+    [InlineData("VALUES (LOAD_FILE('/etc/passwd'))", "LOAD_FILE")]
     [InlineData("SELECT GET_LOCK('x', 1)", "GET_LOCK")]
     [InlineData("SELECT SLEEP(10)", "SLEEP")]
     [InlineData("SELECT BENCHMARK(1000000, MD5('a'))", "BENCHMARK")]
@@ -471,14 +472,30 @@ public class ReadOnlyGuardTests
     }
 
     [Fact]
-    public void A_value_query_is_rejected()
+    public void A_value_query_is_allowed()
     {
-        // `VALUES (1)` is a query body the permit list does not name, so it is refused rather than
-        // falling through a walk that only knows how to permit a SELECT.
+        // A literal row set does not write; refusing it would point at a gap in the permit list,
+        // not at a write (ADR 0020).
         var decision = Guard.Inspect("VALUES (1)");
 
-        Assert.False(decision.IsAllowed);
-        Assert.Contains("ValuesExpression", decision.Reason!);
+        Assert.True(decision.IsAllowed);
+        Assert.Null(decision.Reason);
+    }
+
+    [Theory]
+    [InlineData("VALUES (1)")]
+    [InlineData("VALUES (1), (2)")]
+    [InlineData("SELECT 1 UNION VALUES (2)")]
+    [InlineData("WITH x AS (VALUES (1)) SELECT * FROM x")]
+    public void A_value_query_is_allowed_under_every_policy(string sql)
+    {
+        Assert.All(Policies, policy =>
+        {
+            var decision = policy.Inspect(sql);
+
+            Assert.True(decision.IsAllowed);
+            Assert.Null(decision.Reason);
+        });
     }
 
     [Fact]

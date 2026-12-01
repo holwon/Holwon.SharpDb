@@ -221,9 +221,9 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
     /// <param name="visited">The nodes already walked, so a node reached twice is walked once.</param>
     /// <returns>The clause describing the refusal, or <see langword="null"/> when there is nothing to refuse.</returns>
     /// <remarks>
-    /// Only a plain <c>SELECT</c> is walked through. Every other body — one that writes, one that
-    /// creates a table, and any body a future parser version adds — is refused, so a new kind of
-    /// body arrives refused rather than permitted.
+    /// A <c>SELECT</c> is checked for <c>INTO</c>, while <c>VALUES</c> has no structural write.
+    /// Nested queries and set operands are walked recursively. Unrecognised bodies, including any
+    /// body a future parser version adds, remain refused rather than permitted.
     /// </remarks>
     private static string? FindWrite(SetExpression body, HashSet<SetExpression> visited)
     {
@@ -239,6 +239,7 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
                 selectExpression.Select.Into is null
                     ? null
                     : "SELECT INTO is not allowed because it creates a table",
+            SetExpression.ValuesExpression => null,
             SetExpression.Insert insert =>
                 $"a query that runs {insert.Statement.GetType().Name} is not allowed",
             SetExpression.SetOperation setOperation =>
