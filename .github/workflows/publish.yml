@@ -1,8 +1,9 @@
 name: Publish
 
 # The publish job. Triggered only by version tags (v0.1.0, v0.2.0, ...), so a
-# release is a deliberate act: bump <Version> in src/SharpDb/SharpDb.csproj,
-# commit, tag, push the tag.
+# release is a deliberate act: tag, push the tag. The tag name (minus the
+# leading "v") is the version of everything this run publishes — it is passed
+# to the build as -p:Version and wins over <Version> in the csproj.
 #
 # One run produces every distribution artifact the project ships:
 #   1. The NuGet package (the global tool) — pushed to nuget.org via trusted
@@ -38,26 +39,18 @@ jobs:
         with:
           dotnet-version: 9.0.200
 
+      # The tag is the single source of truth for the published version. It is
+      # passed to pack/publish as -p:Version, so it overrides <Version> in the
+      # csproj and the two never need to be kept in sync by hand.
       - name: Extract version from tag
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      # The tag is the published version number, so it must equal the version
-      # the .nupkg was built with — otherwise the release page and nuget.org
-      # would disagree about what version this is.
-      - name: Validate version matches project
-        run: |
-          PROJECT_VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/SharpDb/SharpDb.csproj)
-          if [ "$PROJECT_VERSION" != "${{ steps.version.outputs.VERSION }}" ]; then
-            echo "::error::Tag v${{ steps.version.outputs.VERSION }} does not match project Version $PROJECT_VERSION"
-            exit 1
-          fi
 
       - name: Test
         run: dotnet test SharpDb.slnx -c Release
 
       - name: Pack
-        run: dotnet pack src/SharpDb/SharpDb.csproj -c Release -o ./artifacts
+        run: dotnet pack src/SharpDb/SharpDb.csproj -c Release -o ./artifacts -p:Version=${{ steps.version.outputs.VERSION }}
 
       # Self-contained single-file executables: no .NET runtime needed on the
       # target machine. Native libraries (e_sqlite3) ride along via self-extract.
@@ -70,6 +63,7 @@ jobs:
               --self-contained true \
               -p:PublishSingleFile=true \
               -p:IncludeNativeLibrariesForSelfExtract=true \
+              -p:Version=${{ steps.version.outputs.VERSION }} \
               -o "artifacts/exe/$rid"
             cp LICENSE "artifacts/exe/$rid/"
           done

@@ -34,6 +34,9 @@
     a tool a user installs today. `Major` runs on .NET 8 when it is present and on
     the next major version when it is not, which is what makes the README's
     "running needs .NET 8 or any later major" true.
+
+    There is deliberately no <Version> here: the publish workflow passes the tag
+    name as -p:Version, so the tag is the only place the released version lives.
   -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
@@ -41,7 +44,6 @@
     <PackageId>Holwon.SharpDb.Mcp</PackageId>
     <ToolCommandName>sharpdb-mcp</ToolCommandName>
     <RollForward>Major</RollForward>
-    <Version>0.5.0</Version>
     <Description>Read-only MCP server that lets an AI agent inspect a relational database and run read-only queries. One install serves Db2, MariaDB, MySQL, SQL Server, PostgreSQL, SQLite and Oracle; the database type is chosen at startup from the client's environment block.</Description>
     <PackageTags>mcp;database;db2;mariadb;mysql;sqlserver;mssql;postgresql;pgsql;sqlite;oracle</PackageTags>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
