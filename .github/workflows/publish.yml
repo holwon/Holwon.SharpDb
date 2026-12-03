@@ -85,8 +85,10 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}  # nuget.org profile name, NOT email
 
+      # The tool package bundles all seven providers' drivers (~57 MB), so the
+      # upload routinely outlives dotnet nuget push's 300 s default timeout.
       - name: Push to NuGet
-        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate --timeout 900
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b
