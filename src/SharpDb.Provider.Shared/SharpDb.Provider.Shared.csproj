@@ -14,6 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="SharpDb.Provider.Db2" />
     <InternalsVisibleTo Include="SharpDb.Provider.MariaDb" />
+    <InternalsVisibleTo Include="SharpDb.Provider.MariaDb.Tests" />
     <InternalsVisibleTo Include="SharpDb.Provider.MsSql" />
     <InternalsVisibleTo Include="SharpDb.Provider.MySql" />
     <InternalsVisibleTo Include="SharpDb.Provider.Oracle" />
