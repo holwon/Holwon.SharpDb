@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 using Dapper;
@@ -24,8 +25,7 @@ internal static class QueryExecutor
     /// Runs a statement and reads its result set.
     /// </summary>
     /// <param name="connection">The open, read-only connection to run on.</param>
-    /// <param name="sql">The statement to run, exactly as the caller wrote it.</param>
-    /// <param name="parameters">The values to bind, or <see langword="null"/> when there are none.</param>
+    /// <param name="statement">The statement and its values after binding.</param>
     /// <param name="maxRows">The greatest number of rows to return.</param>
     /// <param name="timeoutSeconds">The timeout in seconds; zero or less means no timeout.</param>
     /// <param name="cancellationToken">Cancels the call on the caller's behalf.</param>
@@ -35,8 +35,7 @@ internal static class QueryExecutor
     /// <exception cref="OperationCanceledException">The caller cancelled the call.</exception>
     internal static async Task<QueryResult> ExecuteAsync(
         DbConnection connection,
-        string sql,
-        IReadOnlyDictionary<string, object?>? parameters,
+        StatementBinding statement,
         int maxRows,
         int timeoutSeconds,
         CancellationToken cancellationToken)
@@ -45,8 +44,8 @@ internal static class QueryExecutor
         var started = Stopwatch.GetTimestamp();
 
         var command = new CommandDefinition(
-            sql,
-            BindingsFor(parameters),
+            statement.Sql,
+            BindingsFor(statement),
             commandTimeout: Math.Max(timeoutSeconds, 0),
             cancellationToken: deadline.Token);
 
@@ -133,28 +132,58 @@ internal static class QueryExecutor
     }
 
     /// <summary>
-    /// Turns the values to bind into the parameter set the statement is run with.
+    /// Turns the bound values into the parameter set the statement is run with.
     /// </summary>
-    /// <param name="parameters">The values to bind, or <see langword="null"/> when there are none.</param>
+    /// <param name="statement">The bound statement whose values are added.</param>
     /// <returns>The parameter set, or <see langword="null"/> when there is nothing to bind.</returns>
     /// <remarks>
-    /// A key is added as the caller wrote it. Dapper matches it to the <c>@name</c> placeholder in
-    /// the statement, which is the pair the Tool's description promises.
+    /// A named dialect keeps the caller's names as written, which is the pair Dapper matches to
+    /// the <c>@name</c> or <c>:name</c> placeholder. A positional dialect pairs values with
+    /// markers purely by the order they are added, which is why the binding already ordered them.
     /// </remarks>
-    private static object? BindingsFor(IReadOnlyDictionary<string, object?>? parameters)
+    private static object? BindingsFor(StatementBinding statement)
     {
-        if (parameters is null)
+        if (statement.Parameters.Count == 0)
         {
             return null;
         }
 
-        var bindings = new DynamicParameters();
-        foreach (var (name, value) in parameters)
+        if (statement.IsPositional)
         {
-            bindings.Add(name, value);
+            return new PositionalBindings(statement.Parameters);
+        }
+
+        var bindings = new DynamicParameters();
+        foreach (var parameter in statement.Parameters)
+        {
+            bindings.Add(parameter.Name, parameter.Value);
         }
 
         return bindings;
+    }
+
+    /// <summary>
+    /// Adds values to a command in order, without names, for a Driver that binds by position.
+    /// </summary>
+    /// <remarks>
+    /// Measured on Db2: <c>?</c> markers are paired with a command's parameters by the order they
+    /// were added, and the parameters need no names of their own. The ordered values are added
+    /// directly rather than through a named Dapper bag, whose keys could neither repeat a value for
+    /// a repeated placeholder nor be trusted to preserve the order that pairing depends on.
+    /// </remarks>
+    /// <param name="parameters">The values in the order the statement's markers appear.</param>
+    private sealed class PositionalBindings(IReadOnlyList<BoundParameter> parameters) : SqlMapper.IDynamicParameters
+    {
+        /// <inheritdoc/>
+        public void AddParameters(IDbCommand command, SqlMapper.Identity identity)
+        {
+            foreach (var parameter in parameters)
+            {
+                var bindable = command.CreateParameter();
+                bindable.Value = parameter.Value ?? DBNull.Value;
+                command.Parameters.Add(bindable);
+            }
+        }
     }
 
     /// <summary>

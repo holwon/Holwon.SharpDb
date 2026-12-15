@@ -181,6 +181,48 @@ public abstract class QueryContractSuite(IContractDatabase database)
     }
 
     /// <summary>
+    /// Two parameters bind to the placeholders in SQL order, not in parameter-object order.
+    /// </summary>
+    /// <remarks>
+    /// The parameter object is written in the opposite order from the SQL. A Driver that binds by
+    /// position — measured, Db2's — would otherwise receive the values in the caller's key order
+    /// and answer with the wrong rows or none, so the order has to come from the statement.
+    /// </remarks>
+    [SkippableFact]
+    public async Task Two_parameters_bind_in_sql_order_regardless_of_parameter_object_order()
+    {
+        Database.SkipWhenUnavailable();
+
+        var result = await Query().ExecuteQueryAsync(
+            """SELECT label AS "label" FROM readings WHERE id > @min_id AND id < @max_id ORDER BY id""",
+            ToolPayload.Parameters(("max_id", 4), ("min_id", 1)));
+
+        Assert.NotEqual(true, result.IsError);
+        Assert.Equal("""{"columns":["label"],"rows":[["beta"],["gamma"]]}""", ToolPayload.Text(result));
+    }
+
+    /// <summary>
+    /// A placeholder repeated in one statement receives its supplied value at each occurrence.
+    /// </summary>
+    /// <remarks>
+    /// A Driver that binds by position needs one value per marker. Measured, Db2's receives a
+    /// second <c>?</c> with no matching value and fails, or binds the wrong value if only one is
+    /// supplied; the value has to expand once per occurrence in statement order.
+    /// </remarks>
+    [SkippableFact]
+    public async Task A_repeated_placeholder_receives_its_value_at_every_occurrence()
+    {
+        Database.SkipWhenUnavailable();
+
+        var result = await Query().ExecuteQueryAsync(
+            """SELECT label AS "label" FROM readings WHERE id = @id OR id = @id + 1 ORDER BY id""",
+            ToolPayload.Parameters(("id", 2)));
+
+        Assert.NotEqual(true, result.IsError);
+        Assert.Equal("""{"columns":["label"],"rows":[["beta"],["gamma"]]}""", ToolPayload.Text(result));
+    }
+
+    /// <summary>
     /// A whole-number parameter binds as a number.
     /// </summary>
     [SkippableFact]
