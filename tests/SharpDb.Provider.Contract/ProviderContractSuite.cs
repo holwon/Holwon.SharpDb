@@ -16,10 +16,11 @@ namespace SharpDb.Provider.Contract;
 /// engine.
 /// <para>
 /// What this suite holds is only the <em>common denominator</em>: an assertion stays here when every
-/// engine answers it identically, and moves to the engine's own project when even one engine's
-/// physical semantics cannot produce it. An assertion kept here that only some engines satisfy
-/// would force every other engine to be written to a lie, so the rule is that the shared suite never
-/// asks a question a Provider cannot answer truthfully.
+/// engine answers it identically; when Oracle cannot produce it, it lives in
+/// <see cref="SharedSchemaContractSuite"/> if SQLite, MySQL, MariaDB and PostgreSQL answer it
+/// identically, and in the engine's own project otherwise. An assertion kept here that only some
+/// engines satisfy would force every other engine to be written to a lie, so the rule is that this
+/// suite never asks a question a Provider cannot answer truthfully.
 /// </para>
 /// <para>
 /// The read-only guarantee itself is three layers (ADR 0002), and the middle one is why this suite
@@ -261,9 +262,8 @@ public abstract class ProviderContractSuite(IContractDatabase database)
     /// <remarks>
     /// The update rule is deliberately not asserted here. Oracle has no <c>ON UPDATE</c> referential
     /// action at all — measured, declaring one is <c>ORA-00905</c>, and its catalogue has no column
-    /// for one — so an assertion naming it would be one no Oracle Provider could satisfy. The
-    /// engines that do have it assert it in their own projects, which is where the shared schema's
-    /// rule sends what not every engine can express.
+    /// for one — so an assertion naming it would be one no Oracle Provider could satisfy. The four
+    /// engines that do have it assert it in <see cref="SharedSchemaContractSuite"/>.
     /// </remarks>
     [SkippableFact]
     public async Task DescribeTable_reports_a_foreign_key_with_its_delete_rule()
