@@ -461,6 +461,72 @@ public sealed class SchemaIntrospectionTests
     }
 
     /// <summary>
+    /// An engine whose one statement supplies both columns and primary key supplies a custom reader,
+    /// which replaces the standard two reads and still gets name folding, comment normalisation and
+    /// column adjustment.
+    /// </summary>
+    [Fact]
+    public async Task DescribeTable_uses_a_custom_columns_and_primary_key_reader_when_the_engine_supplies_one()
+    {
+        var connection = new FakeDbConnection();
+        connection.Readers.Enqueue(Reader(
+            ["handle", "name", "kind", "comment"],
+            ["items", "items", "TABLE", null]));
+        connection.Readers.Enqueue(Reader(
+            ["name", "local", "referenced_table", "referenced_column", "on_delete", "on_update"]));
+        connection.Readers.Enqueue(Reader(["name", "unique", "column"]));
+        string? seenHandle = null;
+        var engine = TestIntrospection.Default with
+        {
+            FoldName = NameFolding.FoldUppercaseUnquoted,
+            ReadColumnsAndPrimaryKeyCustom = (_, handle, _) =>
+            {
+                seenHandle = handle;
+                return Task.FromResult(new ColumnsAndPrimaryKey(
+                    [
+                        new ColumnInfo("ID", 1, "INTEGER", IsNullable: false, null, false, "   "),
+                        new ColumnInfo("LABEL", 2, "TEXT", IsNullable: true, null, false, "Shown"),
+                    ],
+                    ["ID"]));
+            },
+            AdjustColumns = static (columns, primaryKey) => columns
+                .Select(column => column with
+                {
+                    IsAutoIncrement = primaryKey.Count == 1
+                        && column.Name == primaryKey[0]
+                        && column.DataType.Equals("INTEGER", StringComparison.OrdinalIgnoreCase),
+                })
+                .ToArray(),
+        };
+        var introspection = new SchemaIntrospection<string>(engine);
+
+        var schema = await introspection.DescribeTableAsync(connection, "items", CancellationToken.None);
+
+        Assert.NotNull(schema);
+        Assert.Equal("items", seenHandle);
+        Assert.Equal(["id"], schema.PrimaryKey);
+        Assert.Collection(
+            schema.Columns,
+            column =>
+            {
+                Assert.Equal("id", column.Name);
+                Assert.Null(column.Comment);
+                Assert.True(column.IsAutoIncrement);
+            },
+            column =>
+            {
+                Assert.Equal("label", column.Name);
+                Assert.Equal("Shown", column.Comment);
+                Assert.False(column.IsAutoIncrement);
+            });
+        Assert.Equal(3, connection.ExecutedCommands.Count);
+        Assert.Equal(TestIntrospection.FindObjectSql, connection.ExecutedCommands[0].CommandText);
+        Assert.Equal(TestIntrospection.ReadForeignKeysSql, connection.ExecutedCommands[1].CommandText);
+        Assert.Equal(TestIntrospection.ReadIndexesSql, connection.ExecutedCommands[2].CommandText);
+        Assert.Equal(["@handle:items"], BindingDescriptions(connection.ExecutedCommands[1]));
+    }
+
+    /// <summary>
     /// An engine whose indexes need more than one query supplies a custom reader, which receives the
     /// lookup handle and replaces the standard index statement.
     /// </summary>

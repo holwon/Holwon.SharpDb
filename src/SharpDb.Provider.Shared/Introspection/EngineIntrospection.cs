@@ -141,6 +141,13 @@ internal sealed record EngineIntrospection<THandle>
     public Func<IReadOnlyList<ColumnInfo>, IReadOnlyList<string>, IReadOnlyList<ColumnInfo>>? AdjustColumns { get; init; }
 
     /// <summary>
+    /// Reads columns and the primary key together when one statement supplies both, such as SQLite's
+    /// <c>pragma_table_info</c>. When set, it replaces the standard two reads; name folding, comment
+    /// normalisation and column adjustment still run on what it returns.
+    /// </summary>
+    public Func<DbConnection, THandle, CancellationToken, Task<ColumnsAndPrimaryKey>>? ReadColumnsAndPrimaryKeyCustom { get; init; }
+
+    /// <summary>
     /// Reads indexes when one query cannot supply them, such as SQLite's two-step pragma read.
     /// When set, it replaces the standard single-query read and grouping.
     /// </summary>
