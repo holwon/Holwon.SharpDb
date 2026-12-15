@@ -4,7 +4,7 @@ namespace SharpDb.Provider.Contract;
 /// Skips a test when the engine under contract could not be reached.
 /// </summary>
 /// <remarks>
-/// Both shared suites and every engine-specific suite start their tests the same way, and the pair
+/// Every shared suite and every engine-specific suite start their tests the same way, and the pair
 /// of values a skip needs lives on the database itself; this is that one call, in one place.
 /// </remarks>
 public static class ContractDatabaseExtensions

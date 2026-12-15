@@ -13,10 +13,11 @@ namespace SharpDb.Provider.Contract;
 /// statements about the pair, not about either half.
 /// <para>
 /// What this suite holds is only the <em>common denominator</em>: an assertion stays here when
-/// every engine answers it identically, and moves to the engine's own project when even one
-/// engine's physical semantics cannot produce it — an empty string, a missing <c>FROM</c>, an
-/// object name in an error message, or an <c>EXPLAIN</c> that returns a plan. The shared suite
-/// never asks a question a Provider cannot answer truthfully.
+/// every engine answers it identically. When Oracle cannot produce it — an empty string, a missing
+/// <c>FROM</c>, an object name in an error message, or an <c>EXPLAIN</c> that returns a plan — it
+/// lives in <see cref="SharedSchemaContractSuite"/> if SQLite, MySQL, MariaDB and PostgreSQL
+/// answer it identically, and in the engine's own project otherwise. This suite never asks a
+/// question a Provider cannot answer truthfully.
 /// </para>
 /// <para>
 /// Only the outside of a call is asserted: the payload a client receives, and whether the call
@@ -54,8 +55,8 @@ public abstract class QueryContractSuite(IContractDatabase database)
     /// The row covers what every engine can hold identically: a whole number, a fraction and text.
     /// The empty string and the empty blob are deliberately absent, because Oracle stores both as
     /// NULL — measured, <c>''</c> is NULL there and <c>HEXTORAW('')</c> is too — so an assertion
-    /// naming either could not be shared. The engines that can hold them assert them in their own
-    /// projects, against the same seeded rows.
+    /// naming either could not be shared. The engines that can hold them assert them in
+    /// <see cref="SharedSchemaContractSuite"/>, against the same seeded rows.
     /// </para>
     /// </remarks>
     [SkippableFact]
@@ -236,8 +237,9 @@ public abstract class QueryContractSuite(IContractDatabase database)
     /// The prefix is what is asserted, and it is the part every engine can answer identically: the
     /// message the server wrote reaches the caller rather than being replaced by a sentence of this
     /// server's own. Whether that message <em>names</em> the object the caller got wrong is the
-    /// engine's business — Oracle's <c>ORA-00942</c> does not — so it is asserted in the engines
-    /// that do it, in their own projects.
+    /// engine's business — Oracle's <c>ORA-00942</c> does not — so it is asserted where the engines
+    /// that do it are tested: in <see cref="SharedSchemaContractSuite"/> for SQLite, MySQL, MariaDB
+    /// and PostgreSQL, and in the engine's own project otherwise.
     /// </remarks>
     [SkippableFact]
     public async Task A_statement_the_database_refuses_is_reported_as_a_database_failure()
