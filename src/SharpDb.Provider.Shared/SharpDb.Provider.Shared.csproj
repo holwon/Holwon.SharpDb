@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The internal implementation library the seven Providers compose their
+    introspection from (ADR 0021). It references only SharpDb.Abstractions and
+    the BCL: no Core, no Host and no Driver. Its types stay internal and are
+    exposed to the Provider assemblies and the shared test project through
+    InternalsVisibleTo; it is not a package.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\SharpDb.Abstractions\SharpDb.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SharpDb.Provider.Db2" />
+    <InternalsVisibleTo Include="SharpDb.Provider.MariaDb" />
+    <InternalsVisibleTo Include="SharpDb.Provider.MsSql" />
+    <InternalsVisibleTo Include="SharpDb.Provider.MySql" />
+    <InternalsVisibleTo Include="SharpDb.Provider.Oracle" />
+    <InternalsVisibleTo Include="SharpDb.Provider.PostgreSql" />
+    <InternalsVisibleTo Include="SharpDb.Provider.Shared.Tests" />
+    <InternalsVisibleTo Include="SharpDb.Provider.Sqlite" />
+  </ItemGroup>
+
+</Project>
