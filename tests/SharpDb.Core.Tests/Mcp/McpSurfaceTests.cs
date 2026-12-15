@@ -1,14 +1,6 @@
-using System.IO.Pipelines;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
-using SharpDb.Abstractions;
-using SharpDb.Core.Configuration;
-using SharpDb.Core.Guard;
-using SharpDb.Core.Mcp;
 
 namespace SharpDb.Core.Tests.Mcp;
 
@@ -206,72 +198,4 @@ public class McpSurfaceTests
     /// <returns>The payload text.</returns>
     private static string TextOf(CallToolResult result) =>
         Assert.Single(result.Content.OfType<TextContentBlock>()).Text;
-
-    /// <summary>
-    /// A running server with a client attached to it over an in-memory pipe.
-    /// </summary>
-    private sealed class McpSession : IAsyncDisposable
-    {
-        private readonly IHost _host;
-        private readonly McpClient _client;
-
-        private McpSession(IHost host, McpClient client)
-        {
-            _host = host;
-            _client = client;
-        }
-
-        /// <summary>
-        /// The client the test drives.
-        /// </summary>
-        internal McpClient Client => _client;
-
-        /// <summary>
-        /// Starts a server with the schema tools and connects a client to it.
-        /// </summary>
-        /// <returns>The connected session, which the caller disposes.</returns>
-        internal static async Task<McpSession> StartAsync()
-        {
-            var builder = Host.CreateEmptyApplicationBuilder(
-                new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
-
-            builder.Services.AddSingleton<IDatabaseProvider>(new StubDatabaseProvider());
-            builder.Services.AddSingleton(new SharpDbOptions
-            {
-                Type = "stub",
-                ConnectionString = "stub",
-            });
-            builder.Services.AddSingleton(new ReadOnlyGuard(SharedReadOnlyPolicy.Generic));
-
-            // The pipe carries the client's words one way and the server's the other; each stream
-            // is read at one end and written at the other, so the two are crossed deliberately.
-            var clientToServer = new Pipe();
-            var serverToClient = new Pipe();
-
-            builder.Services
-                .AddMcpServer()
-                .WithTools<SchemaTools>()
-                .WithTools<QueryTools>()
-                .WithStreamServerTransport(
-                    clientToServer.Reader.AsStream(),
-                    serverToClient.Writer.AsStream());
-
-            var host = builder.Build();
-            await host.StartAsync();
-
-            var client = await McpClient.CreateAsync(new StreamClientTransport(
-                clientToServer.Writer.AsStream(),
-                serverToClient.Reader.AsStream()));
-
-            return new McpSession(host, client);
-        }
-
-        /// <inheritdoc/>
-        public async ValueTask DisposeAsync()
-        {
-            await _client.DisposeAsync();
-            await _host.StopAsync();
-            _host.Dispose();
-        }
-    }
 }

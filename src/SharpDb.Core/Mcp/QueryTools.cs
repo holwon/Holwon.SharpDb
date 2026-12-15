@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Data.Common;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
@@ -38,9 +37,10 @@ public sealed class QueryTools(
     ILogger<QueryTools> logger)
 {
     /// <summary>
-    /// The connection string every call connects with, proven present when the Tools were built.
+    /// The shared execution path every call runs through: connection lifecycle, failure
+    /// translation, logging and result wrapping.
     /// </summary>
-    private readonly string _connectionString = ToolConnectionString.Required(options);
+    private readonly ToolExecution _execution = new(provider, options, logger);
 
     /// <summary>
     /// Runs one read-only statement and returns its result set.
@@ -74,7 +74,7 @@ public sealed class QueryTools(
         var decision = guard.Inspect(sql);
         if (!decision.IsAllowed)
         {
-            return Failed(decision.Reason!);
+            return _execution.Reject("execute_query", decision.Reason!);
         }
 
         // One scan decides whether a placeholder lacks a value, how its marker is spelled for the
@@ -86,59 +86,37 @@ public sealed class QueryTools(
         var binding = StatementBinding.Bind(sql, QueryParameters.From(parameters), provider.Policy.Dialect);
         if (binding.UnboundPlaceholder is { } unbound)
         {
-            return Failed(
+            return _execution.Reject(
+                "execute_query",
                 $"No value was supplied for the placeholder @{unbound}. "
                 + "Add it to the parameters object under its name without the @ prefix.");
         }
 
         var rowLimit = RowLimitFor(maxRows);
 
-        // The statement is recorded and the values are not: the statement is what explains a
-        // failure later, while the values are row data that has no business in a log.
-        logger.LogInformation("Running read-only statement: {Statement}", sql);
-
-        try
-        {
-            // The connection is opened inside the guard of the failure handling, because a database
-            // that cannot be reached is a business failure like any other: reporting it as a result
-            // is what keeps it from escaping as an exception the SDK would flatten (ADR 0010).
-            await using var connection = await OpenAsync(cancellationToken);
-
-            var result = await QueryExecutor.ExecuteAsync(
-                connection,
-                binding,
-                rowLimit,
-                options.TimeoutSeconds,
-                cancellationToken);
-
-            // The result set is written in the same shape the schema Tools build: the columns are
-            // named once, each row is a list of values in that order, and the truncation marker is
-            // present only when the answer was actually cut short.
-            return ToolResults.Success(new
+        return await _execution.RunAsync(
+            "execute_query",
+            async (connection, token) =>
             {
-                result.Columns,
-                result.Rows,
-                Truncated = result.Truncated ? (bool?)true : null,
-            });
-        }
-        catch (QueryTimedOutException timedOut)
-        {
-            return Failed(QueryErrors.TimedOut(timedOut.Seconds));
-        }
-        catch (DbException databaseFailure)
-        {
-            return Failed(QueryErrors.DatabaseFailure(databaseFailure.Message));
-        }
-        catch (InvalidOperationException driverFailure) when (driverFailure is not ObjectDisposedException)
-        {
-            // Measured on Microsoft.Data.Sqlite 10.0.12: a statement whose placeholder has no
-            // parameter is reported as an InvalidOperationException rather than as a DbException,
-            // so catching only DbException would let the caller's own mistake — the likeliest one
-            // there is — escape as the generic sentence the SDK substitutes for any exception
-            // (ADR 0010). An ObjectDisposedException is excluded: it would mean this server disposed
-            // something too early, which is a defect here rather than an answer about the caller.
-            return Failed(QueryErrors.DatabaseFailure(driverFailure.Message));
-        }
+                var result = await QueryExecutor.ExecuteAsync(
+                    connection,
+                    binding,
+                    rowLimit,
+                    options.TimeoutSeconds,
+                    token);
+
+                // The result set is written in the same shape the schema Tools build: the columns
+                // are named once, each row is a list of values in that order, and the truncation
+                // marker is present only when the answer was actually cut short.
+                return ToolOutcome.Success(new
+                {
+                    result.Columns,
+                    result.Rows,
+                    Truncated = result.Truncated ? (bool?)true : null,
+                });
+            },
+            cancellationToken,
+            statement: sql);
     }
 
     /// <summary>
@@ -159,24 +137,4 @@ public sealed class QueryTools(
 
         return Math.Clamp(limit, 1, maximum);
     }
-
-    /// <summary>
-    /// Reports a failure the client can read.
-    /// </summary>
-    /// <param name="message">What went wrong, in words meant for the caller.</param>
-    /// <returns>The failed result.</returns>
-    private CallToolResult Failed(string message)
-    {
-        logger.LogWarning("execute_query failed: {Reason}", message);
-
-        return ToolResults.Failure(message);
-    }
-
-    /// <summary>
-    /// Opens the connection a single call runs on.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels the attempt to connect.</param>
-    /// <returns>The open, read-only connection, which the caller disposes.</returns>
-    private Task<DbConnection> OpenAsync(CancellationToken cancellationToken) =>
-        provider.CreateReadOnlyConnectionAsync(_connectionString, cancellationToken);
 }

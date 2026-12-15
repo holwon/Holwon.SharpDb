@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.Data.Common;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using SharpDb.Abstractions;
@@ -23,16 +23,18 @@ namespace SharpDb.Core.Mcp;
 /// </remarks>
 /// <param name="provider">The Provider serving the database this process is bound to.</param>
 /// <param name="options">The configuration read at startup, which carries the connection string.</param>
+/// <param name="logger">Where any failure is recorded.</param>
 /// <exception cref="InvalidOperationException">
 /// The configuration carries no connection string, which means the Tools were wired ahead of the
 /// startup check that guarantees one (ADR 0007).
 /// </exception>
-public sealed class SchemaTools(IDatabaseProvider provider, SharpDbOptions options)
+public sealed class SchemaTools(IDatabaseProvider provider, SharpDbOptions options, ILogger<SchemaTools> logger)
 {
     /// <summary>
-    /// The connection string every call connects with, proven present when the Tools were built.
+    /// The shared execution path every call runs through: connection lifecycle, failure
+    /// translation, logging and result wrapping.
     /// </summary>
-    private readonly string _connectionString = ToolConnectionString.Required(options);
+    private readonly ToolExecution _execution = new(provider, options, logger);
 
     /// <summary>
     /// Lists every table and view in the connected database.
@@ -43,19 +45,21 @@ public sealed class SchemaTools(IDatabaseProvider provider, SharpDbOptions optio
     [Description("List the tables and views in the connected database. "
         + "Each entry has a name, a type (\"table\" or \"view\") and a comment when the database provides one. "
         + "Ordered by name.")]
-    public async Task<CallToolResult> ListTablesAsync(CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(cancellationToken);
+    public async Task<CallToolResult> ListTablesAsync(CancellationToken cancellationToken) =>
+        await _execution.RunAsync(
+            "list_tables",
+            async (connection, token) =>
+            {
+                var tables = await provider.ListTablesAsync(connection, token);
 
-        var tables = await provider.ListTablesAsync(connection, cancellationToken);
-
-        return ToolResults.Success(tables.Select(table => new
-        {
-            table.Name,
-            Type = table.Type == TableType.View ? "view" : "table",
-            table.Comment,
-        }));
-    }
+                return ToolOutcome.Success(tables.Select(table => new
+                {
+                    table.Name,
+                    Type = table.Type == TableType.View ? "view" : "table",
+                    table.Comment,
+                }));
+            },
+            cancellationToken);
 
     /// <summary>
     /// Describes one table or view: its columns, primary key, foreign keys and indexes.
@@ -75,27 +79,27 @@ public sealed class SchemaTools(IDatabaseProvider provider, SharpDbOptions optio
         + "Fields with no value are left out.")]
     public async Task<CallToolResult> DescribeTableAsync(
         [Description("The name of the table or view to describe.")] string table,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(cancellationToken);
+        CancellationToken cancellationToken) =>
+        await _execution.RunAsync(
+            "describe_table",
+            async (connection, token) =>
+            {
+                var schema = await provider.DescribeTableAsync(connection, table, token);
 
-        var schema = await provider.DescribeTableAsync(connection, table, cancellationToken);
-        if (schema is null)
-        {
-            return ToolResults.Failure($"Table '{table}' does not exist.");
-        }
-
-        return ToolResults.Success(new
-        {
-            schema.Name,
-            Type = schema.Type == TableType.View ? "view" : "table",
-            schema.Comment,
-            schema.Columns,
-            schema.PrimaryKey,
-            schema.ForeignKeys,
-            schema.Indexes,
-        });
-    }
+                return schema is null
+                    ? ToolOutcome.Failure($"Table '{table}' does not exist.")
+                    : ToolOutcome.Success(new
+                    {
+                        schema.Name,
+                        Type = schema.Type == TableType.View ? "view" : "table",
+                        schema.Comment,
+                        schema.Columns,
+                        schema.PrimaryKey,
+                        schema.ForeignKeys,
+                        schema.Indexes,
+                    });
+            },
+            cancellationToken);
 
     /// <summary>
     /// Lists the databases the connection can see.
@@ -106,20 +110,14 @@ public sealed class SchemaTools(IDatabaseProvider provider, SharpDbOptions optio
     [Description("List the databases visible to this connection. "
         + "This is informational only: the server is bound to one database, and every other tool operates on it. "
         + "The other databases cannot be queried.")]
-    public async Task<CallToolResult> ListDatabasesAsync(CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(cancellationToken);
+    public async Task<CallToolResult> ListDatabasesAsync(CancellationToken cancellationToken) =>
+        await _execution.RunAsync(
+            "list_databases",
+            async (connection, token) =>
+            {
+                var databases = await provider.ListDatabasesAsync(connection, token);
 
-        var databases = await provider.ListDatabasesAsync(connection, cancellationToken);
-
-        return ToolResults.Success(databases);
-    }
-
-    /// <summary>
-    /// Opens the connection a single call runs on.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels the attempt to connect.</param>
-    /// <returns>The open, read-only connection, which the caller disposes.</returns>
-    private Task<DbConnection> OpenAsync(CancellationToken cancellationToken) =>
-        provider.CreateReadOnlyConnectionAsync(_connectionString, cancellationToken);
+                return ToolOutcome.Success(databases);
+            },
+            cancellationToken);
 }

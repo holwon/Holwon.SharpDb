@@ -4,7 +4,7 @@ namespace SharpDb.Provider.MySql.Tests;
 /// The collection that shares one MySQL container between every MySQL test.
 /// </summary>
 /// <remarks>
-/// All of this project's tests — the two shared suites and the MySQL-specific ones alike — name
+/// All of this project's tests — the three shared suites and the MySQL-specific ones alike — name
 /// this collection, so exactly one container is started per run and no test can observe another
 /// test's container lifecycle.
 /// </remarks>
