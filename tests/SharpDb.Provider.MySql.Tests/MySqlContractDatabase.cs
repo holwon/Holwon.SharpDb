@@ -7,7 +7,7 @@ using Testcontainers.MySql;
 namespace SharpDb.Provider.MySql.Tests;
 
 /// <summary>
-/// A real MySQL server both shared suites run against: a container pinned to MySQL 8.0, seeded
+/// A real MySQL server the shared suites run against: a container pinned to MySQL 8.0, seeded
 /// with the shared schema, then handed to the Provider to serve read-only.
 /// </summary>
 /// <remarks>
@@ -17,8 +17,8 @@ namespace SharpDb.Provider.MySql.Tests;
 /// <para>
 /// One container serves the whole collection: measured on this machine, starting it takes about
 /// twelve seconds, so a container per test would cost minutes. The container is the collection
-/// fixture, which is also what keeps the two shared suites — introspection and query — asserting
-/// against the same server.
+/// fixture, which is also what keeps the three shared suites — introspection, query and shared
+/// schema — asserting against the same server.
 /// </para>
 /// <para>
 /// The fixture seeds the database through its own writable connection, because the Provider's

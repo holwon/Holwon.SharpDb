@@ -66,16 +66,18 @@ public sealed class Db2SpecificTests(Db2ContractDatabase database) : IClassFixtu
     }
 
     /// <summary>
-    /// The placeholder translation respells <c>@name</c> as <c>?</c> for Db2.
+    /// The statement binding respells <c>@name</c> as <c>?</c> for Db2.
     /// </summary>
     [Fact]
-    public void Placeholder_translation_respells_for_Db2()
+    public void Placeholder_binding_respells_for_Db2()
     {
         var original = "SELECT * FROM users WHERE id = @id";
+        var binding = StatementBinding.Bind(
+            original,
+            new Dictionary<string, object?> { ["id"] = 1 },
+            database.Provider.Policy.Dialect);
 
-        var translated = PlaceholderTranslation.ForDialect(original, database.Provider.Policy.Dialect);
-
-        Assert.Equal("SELECT * FROM users WHERE id = ?", translated);
+        Assert.Equal("SELECT * FROM users WHERE id = ?", binding.Sql);
     }
 
     /// <summary>

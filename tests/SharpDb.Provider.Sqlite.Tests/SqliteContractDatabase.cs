@@ -4,7 +4,7 @@ using SharpDb.Provider.Contract;
 namespace SharpDb.Provider.Sqlite.Tests;
 
 /// <summary>
-/// A real SQLite database both shared suites run against: the shared schema seeded through a
+/// A real SQLite database the shared suites run against: the shared schema seeded through a
 /// writable connection, then handed to the Provider to serve read-only.
 /// </summary>
 /// <remarks>
