@@ -27,7 +27,7 @@
 
 ## 方言声明
 
-`SqlDialect` 枚举住在 `SharpDb.Abstractions`，作为 Provider 贡献的策略数据（ADR 0013）；Core 内的一份按方言声明的数据同时决定解析器方言与占位符处理方式。`DialectFor` 里 Oracle 与 Db2 映射到 `GenericDialect`（本仓库锁的 `SqlParserCS 0.6.5` 没有这两种方言）：实测通用方言能读 Oracle 常用只读 SQL 的绝大多数，代价是一批**误拒**（功能损失，安全无损，ADR 0005）。不升级到 `0.6.6-release0000`——实测其 `OracleDialect` 不修 `MINUS`/`CONNECT BY`/`(+)` 且带回归。
+`SqlDialect` 枚举住在 `SharpDb.Abstractions`，作为 Provider 贡献的策略数据（ADR 0013）；Core 内的 `DialectDeclaration` 用一份按方言声明的数据同时决定解析器方言与占位符处理方式，`ReadOnlyGuard` 与 `StatementBinding` 共用它。声明里 Oracle 与 Db2 映射到 `GenericDialect`（本仓库锁的 `SqlParserCS 0.6.5` 没有这两种方言）：实测通用方言能读 Oracle 常用只读 SQL 的绝大多数，代价是一批**误拒**（功能损失，安全无损，ADR 0005）。不升级到 `0.6.6-release0000`——实测其 `OracleDialect` 不修 `MINUS`/`CONNECT BY`/`(+)` 且带回归。
 
 ## 代价与边界
 

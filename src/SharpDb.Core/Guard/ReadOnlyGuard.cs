@@ -1,4 +1,5 @@
 using SharpDb.Abstractions;
+using SharpDb.Core.Execution;
 using SqlParser;
 using SqlParser.Ast;
 using SqlParser.Dialects;
@@ -57,7 +58,7 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
     /// <summary>
     /// The dialect every statement is read under.
     /// </summary>
-    private readonly Dialect _dialect = DialectFor(policy.Dialect);
+    private readonly Dialect _dialect = DialectDeclaration.For(policy.Dialect).ParserDialect;
 
     /// <summary>
     /// Decides whether a statement may run.
@@ -269,38 +270,6 @@ public sealed class ReadOnlyGuard(ReadOnlyPolicy policy)
         ((IElement)statement).Visit(walker);
         return walker.DeniedFunction;
     }
-
-    /// <summary>
-    /// Translates a declared dialect into the parser's own.
-    /// </summary>
-    /// <param name="dialect">The dialect the policy named.</param>
-    /// <returns>The parser dialect statements are read with.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The value is not one this Guard knows.</exception>
-    /// <remarks>
-    /// This is the one place a dialect value meets the parser, and it lives in Core because Core is
-    /// the only project that references the parser at all (ADR 0005 as amended). An unknown value
-    /// is a defect here rather than a question about the caller — nothing outside this repository
-    /// constructs a <see cref="ReadOnlyPolicy"/> — so it fails loudly instead of falling back to a
-    /// dialect nobody chose.
-    /// <para>
-    /// Oracle and Db2 are read with the generic dialect because the parser this project pins has
-    /// no dialect of its own for either engine, and the generic one reads their ordinary read-only
-    /// SQL. Measured on Oracle, it parses 38 of 43 sampled read-only statements — the same class of
-    /// accepted mis-refusal the other engines carry (ADR 0005), not a widening of what is permitted.
-    /// </para>
-    /// </remarks>
-    private static Dialect DialectFor(SqlDialect dialect) => dialect switch
-    {
-        SqlDialect.Generic => new GenericDialect(),
-        SqlDialect.PostgreSql => new PostgreSqlDialect(),
-        SqlDialect.Oracle => new GenericDialect(),
-        SqlDialect.MsSql => new MsSqlDialect(),
-        SqlDialect.Db2 => new GenericDialect(),
-        _ => throw new ArgumentOutOfRangeException(
-            nameof(dialect),
-            dialect,
-            "The Guard has no parser dialect for this value."),
-    };
 
     /// <summary>
     /// Walks a statement's expressions looking for a denied function call.
