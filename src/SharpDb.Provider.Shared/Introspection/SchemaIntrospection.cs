@@ -114,8 +114,23 @@ internal sealed class SchemaIntrospection<THandle>
             return null;
         }
 
-        var columns = await ReadColumnsAsync(connection, target, cancellationToken);
-        var primaryKey = await ReadPrimaryKeyAsync(connection, target, cancellationToken);
+        IReadOnlyList<ColumnInfo> columns;
+        IReadOnlyList<string> primaryKey;
+        if (_engine.ReadColumnsAndPrimaryKeyCustom is { } readColumnsAndPrimaryKey)
+        {
+            var tableShape = await readColumnsAndPrimaryKey(
+                connection,
+                target.Handle,
+                cancellationToken);
+            columns = NormalizeColumns(tableShape.Columns);
+            primaryKey = FoldNames(tableShape.PrimaryKey);
+        }
+        else
+        {
+            columns = await ReadColumnsAsync(connection, target, cancellationToken);
+            primaryKey = await ReadPrimaryKeyAsync(connection, target, cancellationToken);
+        }
+
         if (_engine.AdjustColumns is { } adjustColumns)
         {
             columns = adjustColumns(columns, primaryKey);
@@ -185,17 +200,7 @@ internal sealed class SchemaIntrospection<THandle>
             reader => _engine.MapColumn(reader, target),
             cancellationToken);
 
-        for (var index = 0; index < columns.Count; index++)
-        {
-            var column = columns[index];
-            columns[index] = column with
-            {
-                Name = _engine.FoldName(column.Name),
-                Comment = _engine.NormalizeColumnComment(column.Comment),
-            };
-        }
-
-        return columns;
+        return NormalizeColumns(columns);
     }
 
     /// <summary>
@@ -218,12 +223,44 @@ internal sealed class SchemaIntrospection<THandle>
             _engine.MapPrimaryKeyColumn,
             cancellationToken);
 
-        for (var index = 0; index < columns.Count; index++)
+        return FoldNames(columns);
+    }
+
+    /// <summary>
+    /// Applies the engine's name folding and column-comment normalisation to read columns.
+    /// </summary>
+    /// <param name="columns">The columns as mapped from the engine's rows.</param>
+    /// <returns>The normalized columns in the same order.</returns>
+    private IReadOnlyList<ColumnInfo> NormalizeColumns(IReadOnlyList<ColumnInfo> columns)
+    {
+        var normalized = columns.ToArray();
+        for (var index = 0; index < normalized.Length; index++)
         {
-            columns[index] = _engine.FoldName(columns[index]);
+            var column = normalized[index];
+            normalized[index] = column with
+            {
+                Name = _engine.FoldName(column.Name),
+                Comment = _engine.NormalizeColumnComment(column.Comment),
+            };
         }
 
-        return columns;
+        return normalized;
+    }
+
+    /// <summary>
+    /// Applies the engine's name folding to a list of names.
+    /// </summary>
+    /// <param name="names">The names as the engine's rows report them.</param>
+    /// <returns>The folded names in the same order.</returns>
+    private IReadOnlyList<string> FoldNames(IReadOnlyList<string> names)
+    {
+        var folded = new string[names.Count];
+        for (var index = 0; index < names.Count; index++)
+        {
+            folded[index] = _engine.FoldName(names[index]);
+        }
+
+        return folded;
     }
 
     /// <summary>
