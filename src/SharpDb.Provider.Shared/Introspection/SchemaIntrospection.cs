@@ -247,9 +247,9 @@ internal sealed class SchemaIntrospection<THandle>
             cancellationToken);
 
         return rows
-            .GroupBy(row => row.Name)
+            .GroupBy(row => _engine.FoldName(row.Name))
             .Select(group => new ForeignKeyInfo(
-                Name: _engine.FoldName(group.Key),
+                Name: group.Key,
                 Columns: group.Select(row => _engine.FoldName(row.LocalColumn)).ToArray(),
                 ReferencedTable: _engine.FoldName(group.First().ReferencedTable),
                 ReferencedColumns: group
@@ -289,9 +289,9 @@ internal sealed class SchemaIntrospection<THandle>
             cancellationToken);
 
         return rows
-            .GroupBy(row => row.Name)
+            .GroupBy(row => _engine.FoldName(row.Name))
             .Select(group => new IndexInfo(
-                _engine.FoldName(group.Key),
+                group.Key,
                 group.First().IsUnique,
                 group
                     .Where(row => row.Column is not null)

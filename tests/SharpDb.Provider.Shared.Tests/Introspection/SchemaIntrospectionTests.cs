@@ -305,6 +305,48 @@ public sealed class SchemaIntrospectionTests
     }
 
     /// <summary>
+    /// Foreign-key and index rows are grouped by their reported names, so two catalog spellings
+    /// that fold to one name are one foreign key or one index in the Schema model.
+    /// </summary>
+    [Fact]
+    public async Task DescribeTable_groups_foreign_keys_and_indexes_after_name_folding()
+    {
+        var connection = new FakeDbConnection();
+        connection.Readers.Enqueue(Reader(
+            ["handle", "name", "kind", "comment"],
+            ["ORDERS", "ORDERS", "TABLE", null]));
+        connection.Readers.Enqueue(Reader(
+            ["name", "ordinal", "type", "nullable", "default", "auto", "comment"]));
+        connection.Readers.Enqueue(Reader(["name"]));
+        connection.Readers.Enqueue(Reader(
+            ["name", "local", "referenced_table", "referenced_column", "on_delete", "on_update"],
+            ["FK_ORDERS_ORG", "ORG_ID", "ORGS", "ID", "CASCADE", "NO ACTION"],
+            ["fk_orders_org", "TENANT_ID", "ORGS", "TENANT_ID", "CASCADE", "NO ACTION"]));
+        connection.Readers.Enqueue(Reader(
+            ["name", "unique", "column"],
+            ["IDX_ORDERS_A", true, "COL_A"],
+            ["idx_orders_a", true, "COL_B"]));
+        var introspection = new SchemaIntrospection<string>(TestIntrospection.Default with
+        {
+            FoldName = NameFolding.FoldUppercaseUnquoted,
+        });
+
+        var schema = await introspection.DescribeTableAsync(connection, "orders", CancellationToken.None);
+
+        Assert.NotNull(schema);
+        var foreignKey = Assert.Single(schema.ForeignKeys);
+        Assert.Equal("fk_orders_org", foreignKey.Name);
+        Assert.Equal(["org_id", "tenant_id"], foreignKey.Columns);
+        Assert.Equal("orgs", foreignKey.ReferencedTable);
+        Assert.Equal(["id", "tenant_id"], foreignKey.ReferencedColumns);
+        Assert.Equal(ForeignKeyAction.Cascade, foreignKey.OnDelete);
+        var index = Assert.Single(schema.Indexes);
+        Assert.Equal("idx_orders_a", index.Name);
+        Assert.True(index.IsUnique);
+        Assert.Equal(["col_a", "col_b"], index.Columns);
+    }
+
+    /// <summary>
     /// The table listing loop maps every row, applies name folding and comment normalisation, then
     /// lets the engine reorder the result.
     /// </summary>
