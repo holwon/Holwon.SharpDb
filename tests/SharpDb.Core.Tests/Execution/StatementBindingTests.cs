@@ -17,6 +17,9 @@ namespace SharpDb.Core.Tests.Execution;
 /// </remarks>
 public class StatementBindingTests
 {
+    /// <summary>
+    /// A statement without a placeholder comes back unchanged, bound, with no parameters.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Generic)]
     [InlineData(SqlDialect.PostgreSql)]
@@ -34,6 +37,9 @@ public class StatementBindingTests
         Assert.Empty(binding.Parameters);
     }
 
+    /// <summary>
+    /// A placeholder with no supplied value leaves the statement unbound.
+    /// </summary>
     [Theory]
     [InlineData("SELECT id FROM readings WHERE id = @id")]
     [InlineData("SELECT * FROM t WHERE a = @a AND b = @b")]
@@ -43,6 +49,9 @@ public class StatementBindingTests
         Assert.False(StatementBinding.Bind(sql, null, SqlDialect.Generic).IsBound);
     }
 
+    /// <summary>
+    /// The unbound placeholder is reported by name, without its marker.
+    /// </summary>
     [Fact]
     public void The_unbound_placeholder_is_named_without_its_marker()
     {
@@ -54,6 +63,9 @@ public class StatementBindingTests
         Assert.Equal("id", binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// A supplied value satisfies its placeholder and leaves none unbound.
+    /// </summary>
     [Fact]
     public void A_supplied_value_satisfies_its_placeholder()
     {
@@ -68,6 +80,10 @@ public class StatementBindingTests
         Assert.Null(binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// The first placeholder with no supplied value is the one reported when an earlier one is
+    /// supplied.
+    /// </summary>
     [Fact]
     public void The_second_placeholder_is_found_when_the_first_is_supplied()
     {
@@ -81,6 +97,9 @@ public class StatementBindingTests
         Assert.Equal("b", binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// A value whose name differs only in case still satisfies its placeholder.
+    /// </summary>
     [Fact]
     public void A_value_whose_name_differs_in_case_still_satisfies_it()
     {
@@ -96,6 +115,9 @@ public class StatementBindingTests
         Assert.True(binding.IsBound);
     }
 
+    /// <summary>
+    /// An empty parameter object leaves the statement's placeholder unbound.
+    /// </summary>
     [Fact]
     public void An_empty_parameter_object_leaves_every_placeholder_unbound()
     {
@@ -107,6 +129,9 @@ public class StatementBindingTests
         Assert.Equal("id", binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// An at sign inside data, a quoted identifier or a comment is not a placeholder.
+    /// </summary>
     [Theory]
     [InlineData("SELECT id FROM readings WHERE note = '@id'")]
     [InlineData("SELECT `@id` FROM t")]
@@ -121,6 +146,9 @@ public class StatementBindingTests
         Assert.Same(sql, binding.Sql);
     }
 
+    /// <summary>
+    /// A doubled quote stays inside its string literal, so a later placeholder is still found.
+    /// </summary>
     [Fact]
     public void A_placeholder_after_a_string_that_contains_a_quote_is_still_found()
     {
@@ -134,6 +162,9 @@ public class StatementBindingTests
         Assert.Equal("id", binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// A placeholder after a quoted identifier is still found.
+    /// </summary>
     [Theory]
     [InlineData("SELECT `id` FROM `t` WHERE x = @x")]
     [InlineData("SELECT \"id\" FROM \"t\" WHERE x = @x")]
@@ -144,6 +175,9 @@ public class StatementBindingTests
         Assert.Equal("x", binding.UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// An at sign that forms an operator or stands apart from a name is not a placeholder.
+    /// </summary>
     [Theory]
     [InlineData("SELECT 1 @@ 2")]
     [InlineData("SELECT a @> b FROM t")]
@@ -159,6 +193,9 @@ public class StatementBindingTests
         Assert.Same(sql, binding.Sql);
     }
 
+    /// <summary>
+    /// Empty or whitespace-only text has no placeholder to leave unbound.
+    /// </summary>
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -170,6 +207,9 @@ public class StatementBindingTests
         Assert.Same(sql, binding.Sql);
     }
 
+    /// <summary>
+    /// A placeholder name may continue with a dollar sign or an underscore.
+    /// </summary>
     [Fact]
     public void A_placeholder_written_with_a_dollar_or_an_underscore_is_found()
     {
@@ -181,6 +221,10 @@ public class StatementBindingTests
             StatementBinding.Bind("SELECT * FROM t WHERE a = @$value", null, SqlDialect.Generic).UnboundPlaceholder);
     }
 
+    /// <summary>
+    /// A database link reads as an unbound placeholder, so the statement is refused before rewrite
+    /// on every dialect.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Generic)]
     [InlineData(SqlDialect.Oracle)]
@@ -199,6 +243,9 @@ public class StatementBindingTests
         Assert.Empty(binding.Parameters);
     }
 
+    /// <summary>
+    /// Oracle rewrites a placeholder to a colon name and keeps named binding.
+    /// </summary>
     [Fact]
     public void Oracle_respells_a_placeholder_with_a_colon_and_keeps_named_binding()
     {
@@ -217,6 +264,9 @@ public class StatementBindingTests
         Assert.Equal(7, parameter.Value);
     }
 
+    /// <summary>
+    /// Oracle rewrites every placeholder and keeps the caller's parameter names and order.
+    /// </summary>
     [Fact]
     public void Oracle_respells_every_placeholder_and_keeps_the_caller_parameter_names()
     {
@@ -232,6 +282,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { "second", 1 }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// A placeholder inside a string literal is not rewritten.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Oracle, "SELECT '@id' AS note FROM dual WHERE id = @id", "SELECT '@id' AS note FROM dual WHERE id = :id")]
     [InlineData(SqlDialect.Db2, "SELECT '@id' AS note FROM dual WHERE id = @id", "SELECT '@id' AS note FROM dual WHERE id = ?")]
@@ -244,6 +297,9 @@ public class StatementBindingTests
         Assert.Equal(expected, binding.Sql);
     }
 
+    /// <summary>
+    /// Quoted identifiers are left unchanged when the placeholder marker is rewritten.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Oracle, "SELECT `@id` FROM t WHERE x = @x", "SELECT `@id` FROM t WHERE x = :x")]
     [InlineData(SqlDialect.Oracle, "SELECT \"@id\" FROM t WHERE x = @x", "SELECT \"@id\" FROM t WHERE x = :x")]
@@ -258,6 +314,9 @@ public class StatementBindingTests
         Assert.Equal(expected, binding.Sql);
     }
 
+    /// <summary>
+    /// Comments are left unchanged when the placeholder marker is rewritten.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Oracle, "SELECT id FROM readings -- @commented\nWHERE id = @id", "SELECT id FROM readings -- @commented\nWHERE id = :id")]
     [InlineData(SqlDialect.Oracle, "SELECT id FROM readings /* @commented */ WHERE id = @id", "SELECT id FROM readings /* @commented */ WHERE id = :id")]
@@ -272,6 +331,9 @@ public class StatementBindingTests
         Assert.Equal(expected, binding.Sql);
     }
 
+    /// <summary>
+    /// Dialects without a rewrite leave the statement byte-for-byte unchanged and bind by name.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Generic)]
     [InlineData(SqlDialect.PostgreSql)]
@@ -290,6 +352,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { "beta", 2 }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// Db2 rewrites placeholders to positional markers and orders values by placeholder appearance.
+    /// </summary>
     [Fact]
     public void Db2_rewrites_placeholders_to_positional_markers_in_placeholder_order()
     {
@@ -305,6 +370,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { 1, 4 }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// Db2 adds the value once for each occurrence of a repeated placeholder.
+    /// </summary>
     [Fact]
     public void Db2_expands_a_repeated_placeholder_once_per_occurrence()
     {
@@ -318,6 +386,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { 7, 7, "x" }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// Db2 matches each placeholder to its supplied value ignoring case.
+    /// </summary>
     [Fact]
     public void Db2_looks_up_the_supplied_value_ignoring_case()
     {
@@ -330,6 +401,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { 9, 9 }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// Db2 leaves a statement with no placeholder unchanged and binds nothing.
+    /// </summary>
     [Fact]
     public void Db2_returns_a_statement_with_no_placeholder_unchanged_and_binds_nothing()
     {
@@ -343,6 +417,9 @@ public class StatementBindingTests
         Assert.Empty(binding.Parameters);
     }
 
+    /// <summary>
+    /// Named-binding dialects keep the supplied parameters in the given order and shape.
+    /// </summary>
     [Theory]
     [InlineData(SqlDialect.Generic)]
     [InlineData(SqlDialect.PostgreSql)]
@@ -360,6 +437,9 @@ public class StatementBindingTests
         Assert.Equal(new object?[] { 2, 1 }, binding.Parameters.Select(p => p.Value).ToArray());
     }
 
+    /// <summary>
+    /// A null statement is rejected.
+    /// </summary>
     [Fact]
     public void Binding_rejects_a_missing_statement()
     {
@@ -367,6 +447,9 @@ public class StatementBindingTests
             () => StatementBinding.Bind(null!, null, SqlDialect.Generic));
     }
 
+    /// <summary>
+    /// A dialect value with no declaration is rejected.
+    /// </summary>
     [Fact]
     public void Binding_rejects_a_dialect_with_no_declaration()
     {

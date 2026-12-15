@@ -89,20 +89,6 @@ internal static class SqliteIntrospection
         """;
 
     /// <summary>
-    /// Reads the primary key's columns in key order on its own.
-    /// </summary>
-    /// <remarks>
-    /// Kept as the standalone shape of the primary-key fact; the Provider normally reads it beside
-    /// the columns from <see cref="DescribeColumnsSql"/> in one statement.
-    /// </remarks>
-    private const string DescribePrimaryKeySql = """
-        SELECT name
-        FROM pragma_table_info(@table)
-        WHERE pk > 0
-        ORDER BY pk
-        """;
-
-    /// <summary>
     /// Reads one row per column of every foreign key, grouped by the key's <c>id</c>.
     /// </summary>
     /// <remarks>
@@ -160,7 +146,7 @@ internal static class SqliteIntrospection
             ListDatabases: ListDatabasesSql,
             FindObject: DescribeExistsSql,
             ReadColumns: DescribeColumnsSql,
-            ReadPrimaryKey: DescribePrimaryKeySql,
+            ReadPrimaryKey: null,
             ReadForeignKeys: DescribeForeignKeysSql,
             ReadIndexes: DescribeIndexesSql),
         BindLookupParameter = AddTableParameter,

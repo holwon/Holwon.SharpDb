@@ -4,11 +4,11 @@
 
 ## 分工
 
-Provider 项目仍然显式实现 `IDatabaseProvider`：`Type`、`Policy`、`CreateReadOnlyConnectionAsync` 和四个内省入口。每个引擎新增一个 `*Introspection.cs`，只保存该引擎的事实：内省 SQL、对象查找与列行的映射、名称折叠、声明类型文本、referential action 码表；`*DatabaseProvider.cs` 把这份事实交给共享内省 module。
+Provider 项目仍然显式实现 `IDatabaseProvider`：`Type`、`Policy`、`CreateReadOnlyConnectionAsync` 和三个内省入口。每个引擎新增一个 `*Introspection.cs`，只保存该引擎的事实：内省 SQL、对象查找与列行的映射、名称折叠、声明类型文本、referential action 码表；`*DatabaseProvider.cs` 把这份事实交给共享内省 module。
 
 共享 module 负责内省编排与 Schema model 装配：列表与数据库读取循环、找对象、列/主键/外键/索引读取、外键与索引分组、标准 action 文本词表、注释与空文本归一、连接打开失败时释放连接。它只引用 `SharpDb.Abstractions` 与 `System.Data.Common`，不引用 Core，也不引用任何 Driver。
 
-共享项目是 Provider 侧的 internal implementation 库：类型保持 `internal`，通过 `InternalsVisibleTo` 开放给七个 Provider 与测试项目，`IsPackable` 保持仓库默认的 false。它不实现 `IDatabaseProvider`，也不进入 `SharpDb.Abstractions`。
+共享项目是 Provider 侧的 internal implementation 库：类型保持 `internal`，通过 `InternalsVisibleTo` 开放给七个 Provider 程序集与共享测试项目，`IsPackable` 保持仓库默认的 false。它不实现 `IDatabaseProvider`，也不进入 `SharpDb.Abstractions`。
 
 ## 为什么
 

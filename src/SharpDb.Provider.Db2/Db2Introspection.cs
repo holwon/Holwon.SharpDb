@@ -221,18 +221,14 @@ internal static class Db2Introspection
             Comment: IntrospectionText.ReadString(reader, 8)),
         MapPrimaryKeyColumn = static reader => reader.GetString(0),
         MapForeignKeyRow = static (reader, _) => new ForeignKeyRow(
-            // Fold before grouping so a constraint spelled in mixed case groups the same way it
-            // did before the shared module took over grouping.
-            Name: NameFolding.FoldUppercaseUnquoted(reader.GetString(0)),
+            Name: reader.GetString(0),
             LocalColumn: reader.GetString(2),
             ReferencedTable: reader.GetString(1),
             ReferencedColumn: reader.GetString(4),
             OnDeleteCode: reader.GetString(5),
             OnUpdateCode: reader.GetString(6)),
         MapIndexRow = static (reader, _) => new IndexRow(
-            // Fold before grouping so an index spelled in mixed case groups the same way it did
-            // before the shared module took over grouping.
-            Name: NameFolding.FoldUppercaseUnquoted(reader.GetString(0)),
+            Name: reader.GetString(0),
             IsUnique: reader.GetString(1) == "U",
             Column: IntrospectionText.ReadString(reader, 2)),
         FoldName = NameFolding.FoldUppercaseUnquoted,

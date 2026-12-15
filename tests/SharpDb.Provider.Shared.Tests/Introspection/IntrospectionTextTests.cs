@@ -48,16 +48,6 @@ public sealed class IntrospectionTextTests
     }
 
     /// <summary>
-    /// An empty-text rule turns whitespace into absent without altering real text.
-    /// </summary>
-    [Fact]
-    public void EmptyText_turns_whitespace_into_absent_without_trimming()
-    {
-        Assert.Null(IntrospectionText.EmptyText("  "));
-        Assert.Equal("  value", IntrospectionText.EmptyText("  value"));
-    }
-
-    /// <summary>
     /// Trailing whitespace is trimmed and a whitespace-only default becomes absent.
     /// </summary>
     [Fact]

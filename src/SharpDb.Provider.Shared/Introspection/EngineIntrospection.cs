@@ -32,25 +32,9 @@ internal sealed record EngineIntrospection<THandle>
     public required Action<DbCommand, string> BindLookupParameter { get; init; }
 
     /// <summary>
-    /// Binds the lookup's handle to the child statements' parameters. Engines whose statements
-    /// differ per phase override the specific binder below.
+    /// Binds the lookup's handle to the child statements' parameters.
     /// </summary>
     public required Action<DbCommand, THandle> BindHandleParameter { get; init; }
-
-    /// <summary>
-    /// Binds the handle for the column statement, when it differs from <see cref="BindHandleParameter"/>.
-    /// </summary>
-    public Action<DbCommand, THandle>? BindColumnsParameter { get; init; }
-
-    /// <summary>
-    /// Binds the handle for the primary-key statement, when it differs from <see cref="BindHandleParameter"/>.
-    /// </summary>
-    public Action<DbCommand, THandle>? BindPrimaryKeyParameter { get; init; }
-
-    /// <summary>
-    /// Binds the handle for the foreign-key statement, when it differs from <see cref="BindHandleParameter"/>.
-    /// </summary>
-    public Action<DbCommand, THandle>? BindForeignKeysParameter { get; init; }
 
     /// <summary>
     /// Binds the handle for the index statement, when it differs from <see cref="BindHandleParameter"/>

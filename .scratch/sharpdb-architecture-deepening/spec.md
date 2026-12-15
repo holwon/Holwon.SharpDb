@@ -9,7 +9,7 @@ SharpDb 当前有四类结构性摩擦，各自对维护者或 AI 客户端造�
 1. **内省实现复制七份。** 七个 Provider 各自实现几乎相同的查对象、列/主键/外键/索引读取、外键与索引分组、Action 文本解码、注释归一与连接打开失败释放脚手架。Provider 实现合计 3693 行，其中约 1500 行是引擎无关重复：修复一个映射缺陷要改七处，新增一种数据库还要再抄一遍；映射与分组的真实入口藏在重复的调用代码里，现有单元测试只覆盖零散纯函数。
 2. **Schema Tool 的失败会穿透成 SDK 泛化文案。** `QueryTools` 把 `DbException`、驱动 `InvalidOperationException` 与超时翻译成 `IsError` 结果；`SchemaTools` 没有捕获。数据库在调用中失败时，异常穿透到 SDK，AI 客户端只收到固定的泛化句，看不到原因与可操作信息，违背 ADR 0010。两个 Tool 类还各复制一份连接串检查与打开连接逻辑，日志只存在于 `QueryTools`。
 3. **Db2 的位置参数绑定依赖隐式顺序。** 占位符的扫描、改写与绑定分散在三个 module：扫描负责找未绑定名，改写把 `@name` 改成 `?` 并丢弃名字，绑定按调用方参数字典的枚举顺序添加命名参数。Db2 驱动只按位置绑定 `?`，多参数顺序与 SQL 中占位符出现顺序不一致时会错绑，同一占位符出现多次会变成多个 `?` 却只有一个参数值。共享契约只覆盖单参数，这个 seam 没有行为测试兜底。
-4. **共享 schema 断言复制四份。** SQLite、MySQL、MariaDB、PostgreSQL 四个测试项目各保存同一组 8 条断言，逐行比对只剩类名与注释不同（每份约 158 行）；共享预期一变要改四到六个文件，副本会独立漂移。容器夹具与 collection 也随引擎复制。
+4. **共享 schema 断言复制四份。** SQLite、MySQL、MariaDB、PostgreSQL 四个测试项目各保存同一组 7 个测试方法（覆盖 8 条断言），逐行比对只剩类名与注释不同（每份约 158 行）；共享预期一变要改四到六个文件，副本会独立漂移。容器夹具与 collection 也随引擎复制。
 
 候选 5（集中 Host 装配与 Provider 注册）经评估后搁置：`StartupContractTests` 的七个类型名属于规格断言；`QueryTool.For` 与 `McpSurfaceTests` 使用各自的测试配置与 stub，共享生产装配会把七个 Driver 带入测试项目。
 
@@ -83,7 +83,7 @@ SharpDb 当前有四类结构性摩擦，各自对维护者或 AI 客户端造�
 
 - 新建内部 implementation 项目 `SharpDb.Provider.Shared`，由七个 Provider 项目引用。它只引用 `SharpDb.Abstractions` 与 BCL 的 `System.Data.Common`，不引用 Core、Host 或任何 Driver；`IsPackable` 保持仓库默认的 false。
 - 共享项目的类型保持 `internal`，通过 `InternalsVisibleTo` 开放给七个 Provider 程序集与新的共享测试程序集。
-- 采用组合式分工：每个 Provider 继续显式实现 `IDatabaseProvider`，保留 `Type`、`Policy`、`CreateReadOnlyConnectionAsync` 与四个内省入口。每个引擎增加一个 introspection 类型，保存该引擎的内省 SQL 与引擎事实（对象查找与列行映射、名称折叠、声明类型文本、referential action 码表、表名参数绑定方式）。Provider 把这份事实交给共享内省 module。
+- 采用组合式分工：每个 Provider 继续显式实现 `IDatabaseProvider`，保留 `Type`、`Policy`、`CreateReadOnlyConnectionAsync` 与三个内省入口。每个引擎增加一个 introspection 类型，保存该引擎的内省 SQL 与引擎事实（对象查找与列行映射、名称折叠、声明类型文本、referential action 码表、表名参数绑定方式）。Provider 把这份事实交给共享内省 module。
 - 共享 module 拥有：列表与数据库读取循环、找对象、列/主键/外键/索引四项读取、外键与索引分组、标准 action 文本词表、注释与空文本归一、连接打开失败释放、Schema model 组装。
 - `IDatabaseProvider` 的成员与语义保持不变；各引擎 SQL 继续归各自 Provider（ADR 0018）；Core 不引用 Driver、Provider 或共享项目（ADR 0004）。
 - 被拒绝的方案记录在 ADR 0021：放进 `SharpDb.Abstractions`、抽象基类模板方法、只共享静态 helper、源文件链接。

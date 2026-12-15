@@ -192,11 +192,10 @@ internal sealed class SchemaIntrospection<THandle>
         IntrospectionTarget<THandle> target,
         CancellationToken cancellationToken)
     {
-        var bind = _engine.BindColumnsParameter ?? _engine.BindHandleParameter;
         var columns = await ReadRowsAsync(
             connection,
             _engine.Sql.ReadColumns,
-            command => bind(command, target.Handle),
+            command => _engine.BindHandleParameter(command, target.Handle),
             reader => _engine.MapColumn(reader, target),
             cancellationToken);
 
@@ -210,16 +209,23 @@ internal sealed class SchemaIntrospection<THandle>
     /// <param name="target">The looked-up object child reads key on.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The key's column names, in key order.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The engine supplies neither a primary-key statement nor a combined columns-and-primary-key
+    /// reader.
+    /// </exception>
     private async Task<IReadOnlyList<string>> ReadPrimaryKeyAsync(
         DbConnection connection,
         IntrospectionTarget<THandle> target,
         CancellationToken cancellationToken)
     {
-        var bind = _engine.BindPrimaryKeyParameter ?? _engine.BindHandleParameter;
+        var sql = _engine.Sql.ReadPrimaryKey
+            ?? throw new InvalidOperationException(
+                "The engine supplies neither a primary-key statement nor a combined "
+                + "columns-and-primary-key reader.");
         var columns = await ReadRowsAsync(
             connection,
-            _engine.Sql.ReadPrimaryKey,
-            command => bind(command, target.Handle),
+            sql,
+            command => _engine.BindHandleParameter(command, target.Handle),
             _engine.MapPrimaryKeyColumn,
             cancellationToken);
 
@@ -275,11 +281,10 @@ internal sealed class SchemaIntrospection<THandle>
         IntrospectionTarget<THandle> target,
         CancellationToken cancellationToken)
     {
-        var bind = _engine.BindForeignKeysParameter ?? _engine.BindHandleParameter;
         var rows = await ReadRowsAsync(
             connection,
             _engine.Sql.ReadForeignKeys,
-            command => bind(command, target.Handle),
+            command => _engine.BindHandleParameter(command, target.Handle),
             reader => _engine.MapForeignKeyRow(reader, target),
             cancellationToken);
 

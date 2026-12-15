@@ -590,6 +590,31 @@ public sealed class SchemaIntrospectionTests
         Assert.Equal(17, Assert.Single(connection.ExecutedCommands).CommandTimeout);
     }
 
+    /// <summary>
+    /// An engine that supplies neither a primary-key statement nor a combined columns-and-primary-key
+    /// reader fails with a clear error instead of running an empty statement.
+    /// </summary>
+    [Fact]
+    public async Task DescribeTable_rejects_an_engine_with_no_primary_key_statement_or_combined_reader()
+    {
+        var connection = new FakeDbConnection();
+        connection.Readers.Enqueue(Reader(
+            ["handle", "name", "kind", "comment"],
+            ["items", "items", "TABLE", null]));
+        connection.Readers.Enqueue(Reader(
+            ["name", "ordinal", "type", "nullable", "default", "auto", "comment"]));
+        var engine = TestIntrospection.Default with
+        {
+            Sql = TestIntrospection.Default.Sql with { ReadPrimaryKey = null },
+        };
+        var introspection = new SchemaIntrospection<string>(engine);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => introspection.DescribeTableAsync(connection, "items", CancellationToken.None));
+
+        Assert.Contains("primary-key", exception.Message, StringComparison.Ordinal);
+    }
+
     private static string[] BindingDescriptions(FakeDbCommand command) =>
         command.Parameters
             .Cast<FakeDbParameter>()

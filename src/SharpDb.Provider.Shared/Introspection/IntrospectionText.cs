@@ -55,14 +55,6 @@ internal static class IntrospectionText
     }
 
     /// <summary>
-    /// Treats empty or whitespace-only text as absent without trimming real text.
-    /// </summary>
-    /// <param name="text">The stored text.</param>
-    /// <returns>The text, or <see langword="null"/> when it has no visible characters.</returns>
-    internal static string? EmptyText(string? text) =>
-        string.IsNullOrWhiteSpace(text) ? null : text;
-
-    /// <summary>
     /// Treats whitespace-only text as absent and trims trailing whitespace from real text.
     /// </summary>
     /// <param name="text">The stored text.</param>

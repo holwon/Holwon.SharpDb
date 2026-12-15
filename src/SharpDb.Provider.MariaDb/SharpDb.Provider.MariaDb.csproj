@@ -14,8 +14,4 @@
     <ProjectReference Include="..\SharpDb.Provider.Shared\SharpDb.Provider.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="SharpDb.Provider.MariaDb.Tests" />
-  </ItemGroup>
-
 </Project>
