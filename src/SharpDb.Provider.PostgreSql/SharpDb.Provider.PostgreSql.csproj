@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SharpDb.Abstractions\SharpDb.Abstractions.csproj" />
+    <ProjectReference Include="..\SharpDb.Provider.Shared\SharpDb.Provider.Shared.csproj" />
   </ItemGroup>
 
 </Project>
